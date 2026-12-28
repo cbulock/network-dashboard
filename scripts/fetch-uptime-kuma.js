@@ -123,6 +123,7 @@ async function fetchAndStore() {
   try {
     await ensureDeviceSchema(db);
     const response = await axios.get(metricsUrl, {
+      timeout: 30000,
       auth: {
         username: "",
         password: apiKey,
@@ -131,6 +132,7 @@ async function fetchAndStore() {
 
     const metrics = parsePrometheusMetrics(response.data);
     const aggregated = aggregateByHostname(metrics);
+    if (!aggregated.length) throw new Error("No monitor hosts found in Kuma metrics");
     const columns = await snapshotColumns(db, "uptime_kuma_data");
 
     for (const host of aggregated) {
@@ -144,7 +146,7 @@ async function fetchAndStore() {
           name: host.hostname,
           status,
           rawData: host,
-        });
+        }, { schemaReady: true });
 
         await storeKumaSnapshot(db, columns, deviceKey, host, status);
         await db.query("COMMIT");
@@ -156,7 +158,7 @@ async function fetchAndStore() {
 
     console.log(`✓ Uptime Kuma data synced for ${aggregated.length} hosts`);
   } catch (error) {
-    console.error("✗ Uptime Kuma fetch error:", error.response?.data || error.message);
+    console.error("Uptime Kuma fetch error:", error.message);
     throw error;
   } finally {
     await db.end();

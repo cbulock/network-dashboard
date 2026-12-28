@@ -15,6 +15,7 @@ async function fetchHomeAssistantData() {
     const columns = await snapshotColumns(db, "ha_data");
 
     const res = await axios.get(`${process.env.HA_URL}/api/states`, {
+      timeout: 30000,
       headers: { Authorization: `Bearer ${process.env.HA_TOKEN}` },
     });
 
@@ -43,10 +44,10 @@ async function fetchHomeAssistantData() {
           entity_id: entityId,
           attributes,
         },
-      });
+      }, { schemaReady: true });
     }
 
-    console.log("✓ Home Assistant data updated");
+    console.log(`Home Assistant synced ${devices.length} entities`);
   } catch (error) {
     console.error("✗ Home Assistant fetch error:", error.message);
     process.exitCode = 1;

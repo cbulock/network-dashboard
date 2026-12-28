@@ -10,6 +10,21 @@ services:
     volumes:
       - dashboard-data:/app/.data
 
+  collectors:
+    image: ${DASHBOARD_IMAGE:-ghcr.io/cbulock/network-dashboard:latest}
+    build: .
+    profiles: [collectors]
+    init: true
+    restart: unless-stopped
+    env_file: .env
+    command: [node, /app/scripts/collectors.js]
+    healthcheck:
+      test: ["CMD", "node", "/app/scripts/collectors.js", "--health"]
+      interval: 30s
+      start_period: 2m
+      timeout: 5s
+      retries: 3
+
   worker:
     image: ${DASHBOARD_IMAGE:-ghcr.io/cbulock/network-dashboard:latest}
     build: .

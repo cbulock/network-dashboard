@@ -133,9 +133,24 @@ to that container; for a database on the Docker Desktop host, use
 equivalent host-gateway mapping. Verify that Docker can resolve and reach the
 database, UniFi, Home Assistant, Kuma and optional DNS controller hostnames.
 
-**Collection:** inventory Refresh reads stored data. Run collectors explicitly,
-or schedule these commands with the deployment host's scheduler at your desired
-interval (avoid overlapping runs of the same collector):
+**Scheduled collection.** Inventory Refresh reads stored data. Run one copy of
+the collectors service per database. Build from this checkout or use an image
+that includes `scripts/collectors.js`. Disable any previous external collection
+schedule before starting it.
+
+```sh
+docker compose --profile collectors up -d --build collectors
+docker compose --profile collectors logs --timestamps --tail=30 collectors
+```
+
+Kuma runs every minute, UniFi every five minutes, and Home Assistant every
+15 minutes. The first runs start 0, 10, and 25 seconds after startup. Each
+source runs independently. An unfinished run cannot overlap the next run of
+the same source. Failed jobs retry at the next interval. The container health
+check requires a successful import from each source within twice its interval
+plus one minute. Check the logs if it goes unhealthy.
+
+For one-off runs while the scheduler is stopped:
 
 ```sh
 docker compose exec -T dashboard node /app/scripts/fetch-unifi.js
@@ -143,7 +158,8 @@ docker compose exec -T dashboard node /app/scripts/fetch-ha.js
 docker compose exec -T dashboard node /app/scripts/fetch-uptime-kuma.js
 ```
 
-The continuous worker handles queued UniFi IP changes and DNS operations. Enable
+The separate continuous worker refreshes DNS records every five minutes and
+handles queued UniFi IP changes and DNS operations. Enable
 it when using those controls, even if you do not use DNS Platform:
 
 ```sh

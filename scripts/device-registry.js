@@ -396,10 +396,11 @@ export async function upsertDeviceFromSource(
         mac = COALESCE(devices.mac, EXCLUDED.mac),
         name = COALESCE(devices.name, EXCLUDED.name),
         ips = CASE WHEN $6 THEN EXCLUDED.ips ELSE devices.ips END,
-        last_seen = GREATEST(devices.last_seen, EXCLUDED.last_seen),
+        -- Refresh legacy HA sources without treating sensor changes as network sightings.
+        last_seen = CASE WHEN $7 THEN devices.last_seen ELSE GREATEST(devices.last_seen, EXCLUDED.last_seen) END,
         updated_at = NOW()
     `,
-    [deviceKey, mac || null, name || null, source === "unifi" ? uniqueIps : [], seenAt, source === "unifi"]
+    [deviceKey, mac || null, name || null, source === "unifi" ? uniqueIps : [], seenAt, source === "unifi", linkMethod === "legacy_entity"]
   );
 
   const deviceRes = await db.query(

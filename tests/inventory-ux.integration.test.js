@@ -32,5 +32,19 @@ test('Postgres: lifecycle, address search and classification corrections survive
     const automatic = await updateInventoryDevice(db, id, { deviceType: '', role: '', keepCurrent: false });
     assert.equal(automatic.deviceType, 'Computer'); assert.equal(automatic.role, 'Unassigned'); assert.equal(automatic.classification.typeOverride, null);
     await assert.rejects(updateInventoryDevice(db, id, { deviceType: 'invalid' }), /valid device type/);
+
+    // A new reading from a historical HA sensor must not revive its placeholder device.
+    const { rows: [sensor] } = await db.query(`INSERT INTO devices(device_key, name, last_seen)
+      VALUES ('name:temperature', 'Temperature', NOW() - INTERVAL '120 days') RETURNING id`);
+    await db.query(`INSERT INTO device_sources(source, source_id, device_id, last_seen)
+      VALUES ('home_assistant', 'sensor.temperature', $1, NOW() - INTERVAL '120 days')`, [sensor.id]);
+    const lastSeen = new Date();
+    await upsertDeviceFromSource(db, {
+      source: 'home_assistant', sourceId: 'sensor.temperature', name: 'Temperature', lastSeen,
+    }, { schemaReady: true });
+    const [updated] = await listInventoryDevices(db, { id: sensor.id });
+    assert.equal(updated.lifecycle.scope, 'history');
+    assert.equal(updated.sources[0].sourceId, 'sensor.temperature');
+    assert.equal(Date.parse(updated.sources[0].lastSeen), lastSeen.getTime());
   } finally { await connection.end(); }
 });

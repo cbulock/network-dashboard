@@ -58,6 +58,8 @@ test("explicit remaps and standalone legacy entities survive HA refresh", async 
     const write = db.queries.find(({ sql }) => /INSERT INTO device_sources/.test(sql));
     assert.equal(write.values[2], 1);
     assert.equal(write.values[6], extra.is_single_source ? "legacy_entity" : "manual");
+    const device = db.queries.find(({ sql }) => /INSERT INTO devices/.test(sql));
+    assert.equal(device.values[6], !!extra.is_single_source);
   }
 });
 
