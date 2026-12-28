@@ -32,7 +32,7 @@ function vlanLabel(range) {
     <header class="page-heading">
       <div>
         <h1>Reserved ranges</h1>
-        <p v-if="!pending && !error" class="overview-counts">{{ groups.length }} ranges <span aria-hidden="true">·</span> {{ deviceCount }} devices <span aria-hidden="true">·</span> {{ ipCount }} IPs</p>
+        <p v-if="!pending && !error" class="overview-counts">{{ groups.length }} {{ groups.length === 1 ? 'range' : 'ranges' }} <span aria-hidden="true">·</span> {{ deviceCount }} {{ deviceCount === 1 ? 'device' : 'devices' }} <span aria-hidden="true">·</span> {{ ipCount }} {{ ipCount === 1 ? 'IP' : 'IPs' }}</p>
       </div>
       <div class="heading-actions">
         <button type="button" class="ui-button" :disabled="pending || refreshing" @click="refreshAll"><AppIcon name="refresh" :size="16" />{{ refreshing ? 'Refreshing…' : 'Refresh' }}</button>
@@ -84,18 +84,18 @@ function vlanLabel(range) {
 </template>
 
 <style scoped>
-.range-overview { display: grid; gap: 20px; }
+.range-overview { display: grid; gap: var(--panel-gap); }
 .overview-counts { margin: 8px 0 0; color: var(--fg-muted); display: flex; flex-wrap: wrap; gap: 10px; }
 .heading-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .panel { background: var(--surface-raised); border: 1px solid var(--border-muted); border-radius: 12px; overflow: hidden; min-width: 0; }
-.range-heading { display: flex; justify-content: space-between; align-items: start; gap: 16px; padding: 22px 24px; }
-h2 { margin: 0; font-size: 18px; }
+.range-heading { display: flex; justify-content: space-between; align-items: start; gap: 16px; padding: var(--panel-padding); }
+h2 { margin: 0; font-size: 17px; letter-spacing: -.3px; }
 .range-meta { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 8px; color: var(--fg-muted); font-size: 12px; }
 .range-description { margin: 8px 0 0; color: var(--fg-muted); overflow-wrap: anywhere; }
 .range-count { flex: none; padding: 5px 10px; border-radius: 6px; background: var(--accent-muted); color: var(--accent); font-size: 12px; font-weight: 600; }
 table { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: left; }
-th { padding: 10px 24px; color: var(--fg-muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; background: var(--surface); font-weight: 600; }
-td { padding: 14px 24px; border-top: 1px solid var(--border-muted); vertical-align: top; overflow-wrap: anywhere; }
+th { padding: 9px var(--panel-padding); color: var(--fg-muted); font-size: 12px; background: var(--surface); font-weight: 600; }
+td { padding: 10px var(--panel-padding); border-top: 1px solid var(--border-muted); vertical-align: top; overflow-wrap: anywhere; }
 tr:hover td { background: color-mix(in srgb, var(--accent) 3%, var(--surface-raised)); }
 .device-label { color: var(--fg); font-weight: 600; text-decoration: none; }
 .device-label:hover { color: var(--accent); text-decoration: underline; }
@@ -103,7 +103,7 @@ tr:hover td { background: color-mix(in srgb, var(--accent) 3%, var(--surface-rai
 .details-column { width: 112px; }
 .device-actions { padding-left: 0; text-align: right; }
 .details-link { white-space: nowrap; min-height: 32px; padding: 6px 10px; font-size: 12px; }
-.address { font-family: 'JetBrains Mono', monospace; font-size: 12px; overflow-wrap: anywhere; }
+.address { font-family: ui-monospace, Consolas, monospace; font-size: 13px; overflow-wrap: anywhere; }
 .ip-value { display: block; }
 .ip-value + .ip-value { margin-top: 6px; }
 .range-empty { margin: 0; padding: 18px 24px; border-top: 1px solid var(--border-muted); color: var(--fg-muted); }

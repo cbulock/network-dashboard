@@ -602,7 +602,7 @@ onBeforeUnmount(() => {
       <div v-if="dnsNeedsRepair" class="dns-repair">
         <div v-if="view.dnsState === 'mismatch'">
           <span class="value-label"
-            >DNS record differs from the reported address above</span
+            >Current DNS record</span
           >
           <div
             v-for="record in confirmed.dnsComparison?.mismatches || []"
@@ -933,7 +933,7 @@ onBeforeUnmount(() => {
         <div v-if="confirmed.monitoring?.count">
           <dt>Last health check</dt>
           <dd>
-            {{ formatTimestamp(confirmed.monitoring.checkedAt)
+            {{ confirmed.monitoring.checkedAt ? formatTimestamp(confirmed.monitoring.checkedAt) : "Missing check"
             }}<span v-if="confirmed.monitoring.stale" class="muted">
               · Result is over 24 hours old</span
             >
@@ -1216,8 +1216,8 @@ onBeforeUnmount(() => {
   max-width: 1120px;
   margin: 0 auto;
   display: grid;
-  gap: 24px;
-  font-size: 15px;
+  gap: var(--panel-gap);
+  font-size: 14px;
   line-height: 1.55;
   min-width: 0;
   color: var(--fg);
@@ -1242,7 +1242,7 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 .title-line h1 {
-  font-size: clamp(26px, 3vw, 34px);
+  font-size: clamp(24px, 2vw, 29px);
   letter-spacing: -0.8px;
   line-height: 1.2;
   margin: 0;
@@ -1259,15 +1259,15 @@ onBeforeUnmount(() => {
   background: var(--surface-raised);
   border: 1px solid var(--border-muted);
   border-radius: 12px;
-  padding: 26px;
+  padding: var(--panel-padding);
   min-width: 0;
 }
 .section-heading {
   justify-content: space-between;
-  margin-bottom: 24px;
+  margin-bottom: 16px;
 }
 .section-heading h2 {
-  font-size: 19px;
+  font-size: 17px;
   letter-spacing: -0.3px;
   margin: 0;
 }
@@ -1278,7 +1278,7 @@ onBeforeUnmount(() => {
 .network-values {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 28px;
+  gap: 18px;
 }
 .network-field {
   min-width: 0;
@@ -1677,7 +1677,7 @@ dd > .text-action {
     gap: 16px;
   }
   .detail-section {
-    padding: 20px;
+    padding: 16px;
   }
   .network-values,
   .form-grid,

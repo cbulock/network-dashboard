@@ -27,6 +27,25 @@ export function healthPresentation(device) {
       : { label: "Unknown", tone: "neutral" };
 }
 
+// Monitoring is already aggregated by inventoryFacts. A stale result is not
+// evidence of an outage, and an unmonitored device has no check to miss.
+export function inventoryIssues(device) {
+  const issues = [];
+  const { monitoring, dnsComparison, unifi, dns } = device;
+  if (healthPresentation(device).label === 'Failing') issues.push('Failing');
+  if (monitoring?.count > 0) {
+    if (monitoring.stale) issues.push('Stale check');
+    if (!monitoring.checkedAt) issues.push('Missing check');
+  }
+  if (dnsComparison?.state === 'failed' || dns?.operation?.state === 'failed'
+    || unifi?.operation?.state === 'dns_failed') issues.push('DNS update failed');
+  else if (dnsComparison?.hasMismatch || dnsComparison?.state === 'mismatch')
+    issues.push('DNS mismatch');
+  if (['failed', 'conflict'].includes(unifi?.operation?.state))
+    issues.push(operationPresentation(device).label);
+  return issues;
+}
+
 export function operationPresentation(device) {
   const ip = device.unifi?.operation;
   const dns = device.dns?.operation;

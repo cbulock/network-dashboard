@@ -340,12 +340,12 @@ async function createSubnet() {
 <style scoped>
 .page-grid {
   display: grid;
-  gap: 1.5rem;
+  gap: var(--panel-gap);
 }
 
 .content-grid {
   display: grid;
-  gap: 1rem;
+  gap: var(--panel-gap);
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
@@ -353,12 +353,13 @@ async function createSubnet() {
   display: grid;
   align-content: start;
   gap: 1rem;
-  padding: 1.25rem;
+  padding: var(--panel-padding);
 }
 
 .panel h2 {
   margin: 0;
-  font-size: 16px;
+  font-size: 17px;
+  letter-spacing: -.3px;
 }
 
 .form-loading {
@@ -375,8 +376,8 @@ async function createSubnet() {
 .form-icon {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
   border-radius: 10px;
   background: var(--theme-success-bg, #eaf4ee);
   color: var(--accent);

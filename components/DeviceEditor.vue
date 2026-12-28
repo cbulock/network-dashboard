@@ -377,7 +377,6 @@ function statusTone(status) {
             <div class="section-header section-header--stacked">
               <div>
                 <h2>Linked sources</h2>
-                <p class="source-help">Systems with records linked to this device. Each system may contain several records.</p>
               </div>
             </div>
 
@@ -422,7 +421,7 @@ function statusTone(status) {
 .dns-select { min-width:0; --cindor-field-inline-size:100%; }
 .editor-shell {
   display: grid;
-  gap: 1.5rem;
+  gap: var(--panel-gap);
 }
 
 /* Keep the required marker from increasing the label row's line box. */
@@ -450,7 +449,7 @@ function statusTone(status) {
 
 .editor-grid {
   display: grid;
-  gap: 1.5rem;
+  gap: var(--panel-gap);
   grid-template-columns: minmax(0, 2.1fr) minmax(280px, 0.9fr);
 }
 
@@ -458,7 +457,7 @@ function statusTone(status) {
 .sidebar-card,
 .ip-card {
   display: block;
-  padding: 1.25rem;
+  padding: var(--panel-padding);
 }
 
 .sidebar {

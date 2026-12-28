@@ -2,9 +2,31 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { inventoryFacts, matchesDeviceSearch, DEVICE_TYPES, classificationValue } from '../utils/inventory-model.js';
 import { defaultInventoryFilters, restoreInventoryFilters, inventoryFiltersFromQuery, filterInventory, sortInventory } from '../utils/inventory-view.js';
-import { sectionValues, sectionPayload, acceptSectionSave } from '../utils/device-presentation.js';
+import { sectionValues, sectionPayload, acceptSectionSave, inventoryIssues } from '../utils/device-presentation.js';
 const now = Date.parse('2026-10-18T12:00:00Z');
 const day = 86400000;
+test('issue reasons distinguish stale and missing checks from outages and unmonitored devices', () => {
+  const monitor = (age, status = 'up') => ({
+    source: 'uptime_kuma', status, lastSeen: age == null ? null : new Date(now - age).toISOString(),
+  });
+  const device = (...sources) => inventoryFacts({ sources }, [], [], now);
+  assert.deepEqual(inventoryIssues(device()), []);
+  assert.deepEqual(inventoryIssues(device(monitor(day))), []);
+  assert.deepEqual(inventoryIssues(device(monitor(day + 1, 'down'))), ['Stale check']);
+  assert.deepEqual(inventoryIssues(device(monitor(null))), ['Missing check']);
+  assert.deepEqual(inventoryIssues({
+    ...device(monitor(1, 'down'), monitor(2 * day)),
+    dnsComparison: { hasMismatch: true },
+  }), ['Failing', 'Stale check', 'DNS mismatch']);
+});
+
+test('configuration issues report failed changes once and exclude pending work alone', () => {
+  const device = (ip, dns) => ({ unifi: { operation: { state: ip } }, dns: { operation: { state: dns } } });
+  assert.deepEqual(inventoryIssues(device('waiting', 'pending')), []);
+  assert.deepEqual(inventoryIssues(device('dns_failed', 'failed')), ['DNS update failed']);
+  assert.deepEqual(inventoryIssues(device('failed')), ['Address update failed']);
+  assert.deepEqual(inventoryIssues(device('conflict')), ['Address settings changed. Review before retrying']);
+});
 const row = { device_key: 'unifi:old', last_seen: new Date(now - 91 * day).toISOString(), sources: [] };
 
 test('90-day history boundary retains configured, monitored, and unknown-age devices', () => {
