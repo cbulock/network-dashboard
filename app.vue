@@ -33,9 +33,18 @@ const navItems = [
 ];
 
 useHead({
+  htmlAttrs: { lang: "en" },
   titleTemplate: (title) =>
     title ? `${title} · Network Dashboard` : "Network Dashboard",
-  meta: [{ name: "theme-color", content: "#142722" }],
+  meta: [
+    { name: "theme-color", content: "#142722" },
+    {
+      name: "color-scheme",
+      // The blocking theme.js script needs this element before Vue hydrates.
+      tagPriority: 20,
+      content: () => themePreference.value === "system" ? "light dark" : themePreference.value,
+    },
+  ],
   link: [
     { rel: "icon", type: "image/x-icon", sizes: "16x16 32x32 48x48", href: "/favicon.ico?v=2" },
     { rel: "icon", type: "image/svg+xml", sizes: "any", href: "/favicon.svg?v=2" },
@@ -90,12 +99,10 @@ useHead({
 <style>
 html {
   font-size: 14px;
-  background: #f5f7fa;
+  color-scheme: light dark;
+  background: light-dark(#f5f7fa, #0e151e);
 }
-html[data-theme="dark"] {
-  color-scheme: dark;
-  background: #0e151e;
-}
+html[data-theme="dark"] { color-scheme: dark; }
 html[data-theme="light"] { color-scheme: light; }
 * {
   box-sizing: border-box;

@@ -130,7 +130,7 @@ function start(key) {
   if (key === "hostname" && view.value.ipv4.length === 1)
     sections[key].draft.targetIp = view.value.ipv4[0];
   if (key === "organization") tagInput.value = "";
-  void focus(`[data-editor="${key}"] ${key === 'organization' ? 'select' : 'input'}`);
+  void focus(`[data-editor="${key}"] ${key === 'organization' ? 'cindor-select' : 'input'}`);
 }
 function close(key) {
   delete sections[key];

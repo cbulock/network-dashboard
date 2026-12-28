@@ -8,6 +8,7 @@
     "dns:fetch": "node scripts/fetch-dns-platform.js",
     "dns:worker": "node scripts/dns-worker.js",
     "test": "node --test tests/*.test.js",
+    "test:browser": "node --test tests/browser/dashboard.mjs",
     "build": "nuxt build",
     "dev": "nuxt dev",
     "generate": "nuxt generate",
@@ -28,5 +29,8 @@
     "tough-cookie": "^5.1.2",
     "vue": "^3.5.13",
     "vue-router": "^4.5.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.62.1"
   }
 }

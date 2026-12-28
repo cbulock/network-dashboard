@@ -8,12 +8,13 @@ let version = 0;
 const fieldLabels = { display_name: 'Name', hostname: 'Hostname', managed_hostname: 'Managed hostname', dns_target_ip: 'DNS address', primary_ip: 'Primary IP', device_type: 'Device type', device_role: 'Device role' };
 const sourceLabels = { unifi: 'UniFi', home_assistant: 'Home Assistant', ha: 'Home Assistant', uptime_kuma: 'Uptime Kuma', dns_platform: 'DNS Platform' };
 function message(e) { return e?.data?.statusMessage || e.message || 'Unable to merge devices.'; }
-function open() {
+async function open() {
   if (props.disabled) return;
   search.value = ''; candidates.value = []; selected.value = null;
   preview.value = null; error.value = ''; searched.value = false;
-  dialog.value.showModal();
-  searchInput.value?.focus();
+  // Returning from a preview mounts a fresh search field.
+  await nextTick();
+  dialog.value?.showModal();
 }
 function close() {
   if (applying.value) return;
@@ -97,7 +98,7 @@ onBeforeUnmount(() => { version++; });
         </div>
         <template v-if="!preview">
           <form class="merge-search" @submit.prevent="find">
-            <label>Find duplicate<input ref="searchInput" v-model="search" type="search" placeholder="Name, IP, or MAC address" :disabled="busy" /></label>
+            <label>Find duplicate<input ref="searchInput" v-model="search" type="search" autofocus placeholder="Name, IP, or MAC address" :disabled="busy" /></label>
             <button class="ui-button" :disabled="busy || !search.trim()">Search</button>
           </form>
           <p v-if="searched" class="muted" role="status">{{ candidates.length ? `${candidates.length} matching records${candidates.length === 30 ? ' · Refine your search if needed' : ''}` : 'No other devices found. Try a different name or address.' }}</p>

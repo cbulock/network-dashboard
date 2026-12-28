@@ -7,15 +7,25 @@ const caption = computed(() => props.modelValue.length === 1
   : props.modelValue.length ? `${props.modelValue.length} selected` : props.allLabel || `All ${props.label.toLowerCase()}`);
 function toggle(value) { emit('update:modelValue', props.modelValue.includes(value) ? props.modelValue.filter(item => item !== value) : [...props.modelValue, value]); }
 function outside(event) { if (!root.value?.contains(event.target) && root.value) root.value.open = false; }
+function onFocusOut(event) {
+  // A label click briefly focuses the enclosing main before its checkbox.
+  // Pointer presses outside the filter are already handled by outside().
+  const next = event.relatedTarget;
+  if (next && !root.value.contains(next) && !next.contains(root.value)) root.value.open = false;
+}
 function close() { root.value.open = false; root.value.querySelector('summary').focus(); }
+function clearSelection() {
+  root.value.querySelector('summary').focus();
+  emit('update:modelValue', []);
+}
 onMounted(() => document.addEventListener('pointerdown', outside));
 onBeforeUnmount(() => document.removeEventListener('pointerdown', outside));
 </script>
 <template>
-  <details ref="root" class="inventory-filter" @keydown.esc.prevent.stop="close">
+  <details ref="root" name="inventory-filters" class="inventory-filter" @focusout="onFocusOut" @keydown.esc.prevent.stop="close">
     <summary :aria-label="`${label}: ${caption}`"><span class="filter-label">{{ label }}</span><span class="filter-value"><span><VlanColorIndicator v-if="modelValue.length === 1" :color="options.find(option => option.value === modelValue[0])?.color" />{{ caption }}</span><AppIcon name="chevron" :size="14" /></span></summary>
     <div class="filter-options" role="group" :aria-label="label">
-      <button v-if="modelValue.length" type="button" class="reset-filter" @click="emit('update:modelValue', [])">Clear selection</button>
+      <button v-if="modelValue.length" type="button" class="reset-filter" @click="clearSelection">Clear selection</button>
       <label v-for="option in options" :key="option.value"><input type="checkbox" :checked="modelValue.includes(option.value)" @change="toggle(option.value)"><span><VlanColorIndicator :color="option.color" />{{ option.label }}</span></label>
       <p v-if="!options.length">No options available</p>
     </div>

@@ -30,7 +30,7 @@ export function normalizeSnapshot(snapshot) {
 }
 export function selectDnsRecord(records, targetIp, primaryIp) {
   return records.find(r => r.ip === cleanIp(targetIp)) || records.find(r => r.ip === cleanIp(primaryIp)) ||
-    [...records].sort((a,b) => a.ip.localeCompare(b.ip, undefined, { numeric: true }))[0] || null;
+    records.toSorted((a, b) => a.ip.localeCompare(b.ip, undefined, { numeric: true }))[0] || null;
 }
 
 export async function ensureDnsSchema(db) {

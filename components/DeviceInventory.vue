@@ -57,6 +57,17 @@ watch([issues, viewPending], ([current, loading]) => {
 }, { immediate: true });
 const totalPages = computed(() => Math.max(1, Math.ceil(visibleDevices.value.length / state.value.pageSize)));
 const pagedDevices = computed(() => visibleDevices.value.slice((page.value - 1) * state.value.pageSize, page.value * state.value.pageSize));
+const results = ref(null);
+function columnSort(key) {
+  if (filters.value.sortBy !== key) return undefined;
+  return filters.value.sortDir === 'asc' ? 'ascending' : 'descending';
+}
+async function goToPage(number) {
+  page.value = number;
+  await nextTick();
+  results.value?.scrollIntoView({ block: 'start' });
+  results.value?.querySelector('.expand-button')?.focus({ preventScroll: true });
+}
 const networkOptions = computed(() => {
   const known = new Map((lookups.value?.vlans || []).map(network => [String(network.id), { value: String(network.id), label: network.name, color: network.color }]));
   for (const device of devices.value) for (const network of device.vlans || [])
@@ -204,36 +215,75 @@ onBeforeRouteLeave(to => {
       <div v-if="viewError" class="empty-state" role="alert"><h2>{{ isCleanup && lookupsError ? 'Reserved ranges are unavailable' : 'Inventory is unavailable' }}</h2><p>Check the connection and try again.</p><button class="ui-button" @click="refreshAll">Try again</button></div>
       <div v-else-if="viewPending" class="empty-state">Loading device inventory…</div>
       <div v-else-if="!visibleDevices.length" class="empty-state"><h2>{{ activeFilters.length || filters.search ? 'No matching devices' : filters.scope === 'history' ? 'No historical devices' : isCleanup ? 'No devices need cleanup' : 'No devices in this view' }}</h2><button v-if="activeFilters.length || filters.search" class="ui-button" @click="clearFilters">Clear filters</button><button v-else-if="filters.scope !== 'all'" class="ui-button" @click="filters.scope = 'all'">View all records</button></div>
-      <div v-else class="device-list surface">
-        <div class="column-headings" aria-hidden="true"><span>Device</span><span>Type</span><span>{{ isCleanup ? 'Outside reserved ranges' : 'Address / network' }}</span><span>Health</span><span></span></div>
-        <article v-for="device in pagedDevices" :key="device.id" class="device-entry" :aria-label="device.name">
-          <div class="device-row" :class="{ expanded: state.expanded.includes(device.id) }" @click="rowClick($event, device.id)">
-            <div class="identity"><button class="expand-button" :aria-label="`${state.expanded.includes(device.id) ? 'Collapse' : 'Expand'} ${device.name}`" :aria-expanded="state.expanded.includes(device.id)" :aria-controls="`device-preview-${device.id}`" @click="toggleRow(device.id)"><AppIcon class="type-icon" :name="deviceIcons[device.deviceType] || 'device'" :size="18" /><AppIcon class="disclosure" name="chevron" :size="17" /></button><div><span class="device-name">{{ device.name }}</span><span v-if="subtitle(device)" class="secondary hostname">{{ subtitle(device) }}</span><span class="mobile-type secondary">{{ device.deviceType || 'Unknown' }}</span></div></div>
-            <span class="device-type">{{ device.deviceType || 'Unknown' }}</span>
-            <div class="address-cell"><template v-if="isCleanup"><span v-for="ip in device.cleanupIps" :key="ip" class="mono address-line">{{ hostIp(ip) }}</span></template><template v-else><span class="mono">{{ hostIp(device.primaryIp) || 'No address' }}</span><span v-if="device.allIps?.length > 1" class="extra-ips">+{{ device.allIps.length - 1 }}</span></template><span v-if="device.vlans?.length" class="secondary"><template v-for="(network, index) in device.vlans" :key="network.id"><template v-if="index">, </template><VlanColorIndicator :color="network.color" />{{ network.name }}</template></span><span v-if="device.dnsComparison?.state === 'pending'" class="secondary">DNS updating</span></div>
-            <div class="health-cell"><span class="health" :class="healthPresentation(device).tone"><span aria-hidden="true">●</span>{{ healthPresentation(device).label }}</span><template v-for="reason in issues.get(device.id)" :key="reason">
+      <table v-else ref="results" class="device-list surface">
+        <caption class="sr-only">{{ pageTitle }}, page {{ page }} of {{ totalPages }}</caption>
+        <thead>
+          <tr class="column-headings">
+            <th scope="col" :aria-sort="columnSort('name')">Device</th>
+            <th scope="col" class="type-heading" :aria-sort="columnSort('type')">Type</th>
+            <th scope="col" :aria-sort="columnSort('network')">{{ isCleanup ? 'Outside reserved ranges' : 'Address / network' }}</th>
+            <th scope="col" :aria-sort="columnSort('health')">Health</th>
+            <th scope="col"><span class="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody v-for="device in pagedDevices" :key="device.id" class="device-entry">
+          <tr class="device-row" :class="{ expanded: state.expanded.includes(device.id) }" @click="rowClick($event, device.id)">
+            <th scope="row" class="identity">
+              <button class="expand-button" :aria-label="`${state.expanded.includes(device.id) ? 'Collapse' : 'Expand'} ${device.name}`"
+                :aria-expanded="state.expanded.includes(device.id)"
+                :aria-controls="state.expanded.includes(device.id) ? `device-preview-${device.id}` : undefined"
+                @click="toggleRow(device.id)">
+                <AppIcon class="type-icon" :name="deviceIcons[device.deviceType] || 'device'" :size="18" />
+                <AppIcon class="disclosure" name="chevron" :size="17" />
+              </button>
+              <div>
+                <span class="device-name">{{ device.name }}</span>
+                <span v-if="subtitle(device)" class="secondary hostname">{{ subtitle(device) }}</span>
+                <span class="mobile-type secondary" aria-hidden="true">{{ device.deviceType || 'Unknown' }}</span>
+              </div>
+            </th>
+            <td class="device-type">{{ device.deviceType || 'Unknown' }}</td>
+            <td class="address-cell"><template v-if="isCleanup"><span v-for="ip in device.cleanupIps" :key="ip" class="mono address-line">{{ hostIp(ip) }}</span></template><template v-else><span class="mono">{{ hostIp(device.primaryIp) || 'No address' }}</span><span v-if="device.allIps?.length > 1" class="extra-ips">+{{ device.allIps.length - 1 }}</span></template><span v-if="device.vlans?.length" class="secondary"><template v-for="(network, index) in device.vlans" :key="network.id"><template v-if="index">, </template><VlanColorIndicator :color="network.color" />{{ network.name }}</template></span><span v-if="device.dnsComparison?.state === 'pending'" class="secondary">DNS updating</span></td>
+            <td class="health-cell"><span class="health" :class="healthPresentation(device).tone"><span aria-hidden="true">●</span>{{ healthPresentation(device).label }}</span><template v-for="reason in issues.get(device.id)" :key="reason">
                 <span v-if="reason !== 'Failing'" class="device-warning">{{ reason }}</span>
-              </template></div>
-            <NuxtLink :to="detailLink(device)" class="ui-button quiet details-button" :aria-label="`Open details for ${device.name}`">Details</NuxtLink>
-          </div>
-          <div v-if="state.expanded.includes(device.id)" :id="`device-preview-${device.id}`" class="device-preview">
-            <p v-if="device.dnsComparison?.hasMismatch" class="notice">DNS points to {{ [...new Set((device.dnsComparison.records || []).map(record => record.ip))].join(', ') || 'a different address' }}. <NuxtLink :to="detailLink(device)">Review address settings</NuxtLink></p>
-            <p v-if="preview(device).operation && preview(device).operation.tone !== 'success'" class="notice">{{ preview(device).operation.label }}</p>
-            <dl class="preview-grid">
-              <div><dt>Addresses</dt><dd v-if="preview(device).addresses.length"><div v-for="address in preview(device).addresses" :key="address.ip" class="preview-address"><CopyValue class="mono" :value="address.ip" label="IP address" /><span v-if="address.network || address.range" class="secondary"><template v-if="address.network"><VlanColorIndicator :color="address.network.color" />{{ address.network.name }}</template><template v-if="address.network && address.range"> · </template>{{ address.range?.name }}</span></div></dd><dd v-else class="muted">No reported address</dd></div>
-              <div v-if="device.mac"><dt>MAC address</dt><dd><CopyValue class="mono" :value="device.mac" label="MAC address" /></dd></div>
-              <div v-if="device.hardware?.model"><dt>Hardware</dt><dd>{{ device.hardware.model }}<span v-if="device.hardware.firmware" class="secondary">Firmware {{ device.hardware.firmware }}</span></dd></div>
-              <div v-if="connectionLabel(device)"><dt>Connection</dt><dd>{{ connectionLabel(device) }}<span v-if="device.connection.accessPointMac" class="secondary">Access point {{ device.connection.accessPointMac }}</span></dd></div>
-              <div><dt>Last seen</dt><dd><time :datetime="device.lastSeen || undefined" :title="formatTimestamp(device.lastSeen)">{{ relativeTime(device.lastSeen) }}</time><span class="secondary">{{ formatTimestamp(device.lastSeen) }}</span></dd></div>
-              <div v-if="device.monitoring?.count"><dt>Monitoring</dt><dd>{{ device.monitoring.count }} {{ device.monitoring.count === 1 ? 'check' : 'checks' }}<span class="secondary">{{ device.monitoring.stale ? 'Result is over 24 hours old · ' : 'Last checked ' }}{{ formatTimestamp(device.monitoring.checkedAt) }}</span></dd></div>
-              <div><dt>DNS</dt><dd>{{ preview(device).dnsLabel }}</dd></div>
-            </dl>
-            <div class="preview-organization"><span>Role: {{ device.role || 'Unassigned' }}</span><span v-for="tag in device.tags" :key="tag.id || tag.name" class="tag-label">{{ tag.name }}</span><p v-if="device.notes" class="notes">{{ device.notes }}</p></div>
-            <div class="preview-footer"><span class="muted">{{ device.lifecycle?.reason }}</span><NuxtLink :to="detailLink(device)" class="text-button">Full device details <AppIcon name="arrow" :size="14" /></NuxtLink></div>
-          </div>
-        </article>
-      </div>
-      <footer v-if="!viewPending && !viewError && visibleDevices.length" class="table-footer"><span v-if="lastRefreshed" class="muted">Refreshed {{ lastRefreshed }}</span><span v-if="totalPages > 1 && !viewPending && !viewError">{{ (page - 1) * state.pageSize + 1 }}–{{ Math.min(page * state.pageSize, visibleDevices.length) }} of {{ visibleDevices.length }}</span><div class="pagination"><label>Per page <select v-model.number="state.pageSize"><option :value="25">25</option><option :value="50">50</option><option :value="100">100</option></select></label><button class="ui-button" :disabled="page <= 1 || viewPending" aria-label="Previous page" @click="page--">Previous</button><span>{{ page }} / {{ totalPages }}</span><button class="ui-button" :disabled="page >= totalPages || viewPending" aria-label="Next page" @click="page++">Next</button></div></footer>
+              </template></td>
+            <td class="device-actions">
+              <NuxtLink :to="detailLink(device)" class="ui-button quiet details-button" :aria-label="`Open details for ${device.name}`">Details</NuxtLink>
+            </td>
+          </tr>
+          <tr v-if="state.expanded.includes(device.id)" :id="`device-preview-${device.id}`" class="preview-row">
+            <td colspan="5" class="device-preview">
+              <p v-if="device.dnsComparison?.hasMismatch" class="notice">DNS points to {{ [...new Set((device.dnsComparison.records || []).map(record => record.ip))].join(', ') || 'a different address' }}. <NuxtLink :to="detailLink(device)">Review address settings</NuxtLink></p>
+              <p v-if="preview(device).operation && preview(device).operation.tone !== 'success'" class="notice">{{ preview(device).operation.label }}</p>
+              <dl class="preview-grid">
+                <div><dt>Addresses</dt><dd v-if="preview(device).addresses.length"><div v-for="address in preview(device).addresses" :key="address.ip" class="preview-address"><CopyValue class="mono" :value="address.ip" label="IP address" /><span v-if="address.network || address.range" class="secondary"><template v-if="address.network"><VlanColorIndicator :color="address.network.color" />{{ address.network.name }}</template><template v-if="address.network && address.range"> · </template>{{ address.range?.name }}</span></div></dd><dd v-else class="muted">No reported address</dd></div>
+                <div v-if="device.mac"><dt>MAC address</dt><dd><CopyValue class="mono" :value="device.mac" label="MAC address" /></dd></div>
+                <div v-if="device.hardware?.model"><dt>Hardware</dt><dd>{{ device.hardware.model }}<span v-if="device.hardware.firmware" class="secondary">Firmware {{ device.hardware.firmware }}</span></dd></div>
+                <div v-if="connectionLabel(device)"><dt>Connection</dt><dd>{{ connectionLabel(device) }}<span v-if="device.connection.accessPointMac" class="secondary">Access point {{ device.connection.accessPointMac }}</span></dd></div>
+                <div><dt>Last seen</dt><dd><time :datetime="device.lastSeen || undefined" :title="formatTimestamp(device.lastSeen)">{{ relativeTime(device.lastSeen) }}</time><span class="secondary">{{ formatTimestamp(device.lastSeen) }}</span></dd></div>
+                <div v-if="device.monitoring?.count"><dt>Monitoring</dt><dd>{{ device.monitoring.count }} {{ device.monitoring.count === 1 ? 'check' : 'checks' }}<span class="secondary">{{ device.monitoring.stale ? 'Result is over 24 hours old · ' : 'Last checked ' }}{{ formatTimestamp(device.monitoring.checkedAt) }}</span></dd></div>
+                <div><dt>DNS</dt><dd>{{ preview(device).dnsLabel }}</dd></div>
+              </dl>
+              <div class="preview-organization"><span>Role: {{ device.role || 'Unassigned' }}</span><span v-for="tag in device.tags" :key="tag.id || tag.name" class="tag-label">{{ tag.name }}</span><p v-if="device.notes" class="notes">{{ device.notes }}</p></div>
+              <div class="preview-footer"><span class="muted">{{ device.lifecycle?.reason }}</span><NuxtLink :to="detailLink(device)" class="text-button">Full device details <AppIcon name="arrow" :size="14" /></NuxtLink></div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <footer v-if="!viewPending && !viewError && visibleDevices.length" class="table-footer">
+        <span v-if="lastRefreshed" class="muted">Refreshed {{ lastRefreshed }}</span>
+        <span v-if="totalPages > 1">{{ (page - 1) * state.pageSize + 1 }}–{{ Math.min(page * state.pageSize, visibleDevices.length) }} of {{ visibleDevices.length }}</span>
+        <div class="pagination">
+          <label>Per page
+            <select v-model.number="state.pageSize" @change="goToPage(1)">
+              <option v-for="size in [25, 50, 100]" :key="size" :value="size">{{ size }}</option>
+            </select>
+          </label>
+          <button class="ui-button" :disabled="page <= 1" aria-label="Previous page" @click="goToPage(page - 1)">Previous</button>
+          <span role="status"><span class="sr-only">Page </span>{{ page }} / {{ totalPages }}</span>
+          <button class="ui-button" :disabled="page >= totalPages" aria-label="Next page" @click="goToPage(page + 1)">Next</button>
+        </div>
+      </footer>
     </section>
     <div class="inventory-utility">
       <NuxtLink :to="isCleanup ? '/' : '/cleanup'">{{ isCleanup ? 'Back to device inventory' : 'Device cleanup' }}</NuxtLink>
@@ -293,7 +343,9 @@ select { font: inherit; color: var(--fg); padding: 6px; }
 .check input { width: 16px; height: 16px; accent-color: var(--accent); }
 .filter-chip { background: var(--accent-muted); color: var(--accent); border: 0; border-radius: 7px; padding: 6px 10px; overflow-wrap: anywhere; font-size: 13px; }
 .scope-note, .lookup-warning { color: var(--fg-muted); font-size: 13px; }
-.device-list { overflow: clip; }
+.device-list { display: block; width: 100%; text-align: left; overflow: clip; scroll-margin-top: 12px; }
+.device-list thead, .device-entry, .preview-row, .device-preview { display: block; }
+.device-list th, .device-row td { padding: 0; font-weight: inherit; text-align: inherit; }
 .column-headings, .device-row {
   display: grid;
   grid-template-columns: minmax(0,1.5fr) minmax(0,.72fr) minmax(0,1.1fr) minmax(0,.9fr) 66px;
@@ -354,7 +406,7 @@ dd{margin:0;font-size:14px;overflow-wrap:anywhere}
 
 @media(max-width:970px) {
   .column-headings,.device-row { grid-template-columns: minmax(0,1.4fr) minmax(0,1fr) minmax(0,.9fr) 62px; gap: 8px; padding-inline: 12px; }
-  .column-headings>span:nth-child(2), .device-type { display: none; }
+  .type-heading, .device-type { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .mobile-type { display: block; }
   .primary-filters, .preview-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
@@ -370,16 +422,16 @@ dd{margin:0;font-size:14px;overflow-wrap:anywhere}
   .scope-controls button { flex: 1; }
   .sort-controls { margin-left: auto; }
   .inventory-toolbar .ui-button { padding-inline: 8px; gap: 5px; }
-  .column-headings { display: none; }
+  .device-list thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .device-row { grid-template-columns: minmax(0,1fr) 104px; padding: 10px 12px; gap: 2px 6px; }
   .identity { grid-area: 1 / 1; }
   .identity .hostname, .identity .mobile-type { display: inline; }
   .device-name { display: block; }
   .hostname + .mobile-type::before { content: " · "; }
   .address-cell .secondary { display: inline; margin-left: 6px; }
-  .address-cell { grid-area: 2 / 1; padding-left: 40px; }
+  .device-row .address-cell { grid-area: 2 / 1; padding-left: 40px; }
   .health-cell { grid-area: 1 / 2; }
-  .details-button { grid-area: 2 / 2; justify-self: start; }
+  .device-actions { grid-area: 2 / 2; justify-self: start; }
   .primary-filters { padding: 12px; gap: 12px; }
   .device-entry:first-child { border: 0; }
   .pagination label { width: 100%; }

@@ -43,7 +43,7 @@ export function sortInventory(devices, filters) {
   const value = device => filters.sortBy === 'type' ? device.deviceType || 'Unknown'
     : filters.sortBy === 'health' ? healthPresentation(device).label
       : filters.sortBy === 'network' ? device.vlans?.map(network => network.name).join(', ') || '' : device.name || '';
-  return [...devices].sort((a, b) => {
+  return devices.toSorted((a, b) => {
     if (filters.sortBy === 'lastSeen') {
       const left = Date.parse(a.lastSeen), right = Date.parse(b.lastSeen);
       if (!Number.isFinite(left)) return Number.isFinite(right) ? 1 : a.id - b.id;

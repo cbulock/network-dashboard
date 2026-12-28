@@ -31,6 +31,8 @@ const props = defineProps({
 const emit = defineEmits(["saved"]);
 
 const saving = ref(false);
+const attempted = ref(false);
+const labelField = ref(null);
 const saveError = ref("");
 const saveSuccess = ref("");
 const dnsState = ref(null);
@@ -68,6 +70,7 @@ function createFormState(device = null) {
 }
 
 function resetForm(device = props.device) {
+  attempted.value = false;
   Object.assign(form, createFormState(device));
   Object.assign(dnsBaseline, { hostname: device?.hostname ?? '', targetIp:device?.dns?.targetIp ?? '', revision:device?.dns?.revision ?? dnsState.value?.revision ?? null });
   saveError.value = "";
@@ -124,8 +127,11 @@ const effectiveName = computed(
 useHead({ title: () => (isCreate.value ? "New device" : effectiveName.value) });
 
 const requiresName = computed(
-  () => !form.displayName.trim() && !form.hostname.trim(),
+  () => !form.displayName.trim() && (isCreate.value || !form.hostname.trim()),
 );
+const labelError = computed(() => attempted.value && requiresName.value
+  ? (isCreate.value ? "Enter an inventory label." : "Enter an inventory label or hostname.")
+  : "");
 const dnsAddresses = computed(() => [...new Set([
   ...(networkDevice.value?.allIps ?? []),
 ].map(formatIp).filter(ip => /^\d{1,3}(?:\.\d{1,3}){3}$/.test(ip)))]);
@@ -158,20 +164,20 @@ async function pollDns() {
   } catch { /* Keep the last confirmed state while offline. */ }
   finally { dnsPolling = false; }
 }
-onMounted(async () => {
-  dnsPoll = setInterval(pollDns, 3000);
-  if (!props.device?.id) {
-    try { dnsState.value = await $fetch('/api/inventory/dns'); dnsBaseline.revision = dnsState.value.revision; } catch { /* Configuration hint remains visible. */ }
-  }
+onMounted(() => {
+  if (!isCreate.value) dnsPoll = setInterval(pollDns, 3000);
 });
 onBeforeUnmount(() => clearInterval(dnsPoll));
 
 async function saveDevice() {
+  if (saving.value) return;
+  attempted.value = true;
   saveError.value = "";
   saveSuccess.value = "";
 
   if (requiresName.value) {
-    saveError.value = "Add an inventory label or hostname before saving.";
+    await nextTick();
+    labelField.value?.$el?.focus();
     return;
   }
 
@@ -179,14 +185,15 @@ async function saveDevice() {
 
   try {
     const payload = {
-      displayName: form.displayName,
-      hostname: form.hostname,
+      displayName: form.displayName.trim(),
       mac: form.mac || null,
       notes: form.notes,
       tags: parsedTags.value.map((name) => ({ name })),
     };
-    if (dnsChanged.value) payload.dns = { targetIp: form.dnsTargetIp, expectedRevision: dnsBaseline.revision };
-    else delete payload.hostname;
+    if (!isCreate.value && dnsChanged.value) {
+      payload.hostname = form.hostname;
+      payload.dns = { targetIp: form.dnsTargetIp, expectedRevision: dnsBaseline.revision };
+    }
 
     const response = isCreate.value
       ? await $fetch("/api/inventory/devices", {
@@ -246,20 +253,23 @@ function statusTone(status) {
             :success="saveSuccess"
             @submit.prevent="saveDevice"
           >
-            <CindorFormRow :columns="2">
+            <CindorFormRow :columns="isCreate ? 1 : 2">
               <CindorFormField
                 label="Inventory label"
-                :required="true"
-                :error="requiresName ? 'Required when hostname is blank.' : ''"
+                :required="isCreate || !form.hostname.trim()"
+                :error="labelError"
               >
                 <CindorInput
+                  ref="labelField"
                   v-model="form.displayName"
+                  :required="isCreate || !form.hostname.trim()"
+                  :disabled="saving"
                   name="displayName"
                   placeholder="File server"
                 />
               </CindorFormField>
 
-              <CindorFormField label="Hostname">
+              <CindorFormField v-if="!isCreate" label="Hostname">
                 <CindorInput
                   v-model="form.hostname"
                   name="hostname"
@@ -270,9 +280,9 @@ function statusTone(status) {
             </CindorFormRow>
 
             <UnifiIpManager v-if="!isCreate && networkDevice" :device="networkDevice" :ranges="lookupReservedRanges" @updated="acceptNetworkUpdate" />
-            <p v-else class="source-help">IP addresses appear after network discovery.</p>
+            <p v-else class="source-help">You can set a hostname once UniFi reports an IPv4 address for this device.</p>
 
-            <details class="hostname-options"><summary>DNS options</summary>
+            <details v-if="!isCreate" class="hostname-options"><summary>DNS options</summary>
             <CindorFormField label="DNS target IP" description="Select the device address this hostname should resolve to.">
               <CindorSelect v-model="form.dnsTargetIp" class="dns-select" :disabled="dnsBusy" aria-label="DNS target IP">
                 <option value="">Select an IPv4 address</option>
@@ -289,6 +299,7 @@ function statusTone(status) {
               <CindorFormField label="MAC address">
                 <CindorInput
                   v-model="form.mac"
+                  :disabled="saving"
                   name="mac"
                   placeholder="aa:bb:cc:dd:ee:ff"
                 />
@@ -318,6 +329,7 @@ function statusTone(status) {
             >
               <CindorInput
                 v-model="form.tagsText"
+                  :disabled="saving"
                 name="tags"
                 placeholder="server, media, lab"
               />
@@ -330,16 +342,16 @@ function statusTone(status) {
             </div>
 
             <CindorFormField label="Notes">
-              <CindorTextarea v-model="form.notes" name="notes" />
+              <CindorTextarea v-model="form.notes" :disabled="saving" name="notes" />
             </CindorFormField>
 
 
 
             <div class="editor-actions">
-              <CindorButton type="submit">
+              <CindorButton type="submit" :disabled="saving">
                 {{ isCreate ? "Create device" : "Save changes" }}
               </CindorButton>
-              <CindorButton variant="ghost" @click="resetForm()">
+              <CindorButton variant="ghost" :disabled="saving" @click="resetForm()">
                 Reset
               </CindorButton>
             </div>

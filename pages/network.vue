@@ -89,7 +89,10 @@ async function editRange(range) {
   document.getElementById('range-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   document.querySelector('[name="rangeName"]')?.focus();
 }
-const saving = ref(false);
+const savingForm = ref(null);
+const saving = computed(() => savingForm.value !== null);
+const savingVlan = computed(() => savingForm.value === 'vlan');
+const savingRange = computed(() => savingForm.value === 'range');
 const errorMessage = ref("");
 
 const devices = computed(() => devicesData.value?.devices ?? []);
@@ -121,8 +124,9 @@ function rangeVlanLabel(range) {
 }
 
 async function createVlan() {
+  if (saving.value) return;
   errorMessage.value = "";
-  saving.value = true;
+  savingForm.value = 'vlan';
 
   try {
     await $fetch(editingVlanId.value ? `/api/inventory/vlans/${editingVlanId.value}` : "/api/inventory/vlans", {
@@ -143,13 +147,14 @@ async function createVlan() {
     errorMessage.value =
       error?.data?.statusMessage || error?.message || "Unable to save VLAN.";
   } finally {
-    saving.value = false;
+    savingForm.value = null;
   }
 }
 
 async function createSubnet() {
+  if (saving.value) return;
   errorMessage.value = "";
-  saving.value = true;
+  savingForm.value = 'range';
 
   try {
     const { startIp, endIp } = normalizeIpRange(reservedRangeForm.startIp, reservedRangeForm.endIp);
@@ -173,7 +178,7 @@ async function createSubnet() {
       error?.message ||
       "Unable to save reserved range.";
   } finally {
-    saving.value = false;
+    savingForm.value = null;
   }
 }
 </script>
@@ -206,6 +211,7 @@ async function createSubnet() {
               <CindorFormField label="VLAN ID"
                 ><CindorInput
                   v-model="vlanForm.vlanId"
+                  :disabled="savingVlan"
                   name="vlanId"
                   type="number"
                   placeholder="10"
@@ -213,30 +219,33 @@ async function createSubnet() {
               <CindorFormField label="Name"
                 ><CindorInput
                   v-model="vlanForm.name"
+                  :disabled="savingVlan"
                   name="vlanName"
                   placeholder="Servers"
               /></CindorFormField>
               <CindorFormField label="Network range (CIDR)" description="Device IPs are automatically matched to this range."
                 ><CindorInput
                   v-model="vlanForm.subnet"
+                  :disabled="savingVlan"
                   name="subnet"
                   placeholder="192.168.10.0/24"
               /></CindorFormField>
               <CindorFormField label="Color (optional)"
                 ><CindorColorInput
                   v-model="vlanForm.color"
+                  :disabled="savingVlan"
                   :class="{ 'color-empty': !vlanForm.color }"
                   name="color"
                 />
-                <CindorButton v-if="vlanForm.color" @click="vlanForm.color = ''">Clear color</CindorButton>
+                <CindorButton v-if="vlanForm.color" :disabled="savingVlan" @click="vlanForm.color = ''">Clear color</CindorButton>
               </CindorFormField>
             </div>
             <CindorFormField label="Description">
-              <CindorTextarea v-model="vlanForm.description" />
+              <CindorTextarea v-model="vlanForm.description" :disabled="savingVlan" />
             </CindorFormField>
             <div class="actions">
               <CindorButton :disabled="saving" @click="createVlan">
-                Save VLAN
+                {{ savingVlan ? 'Saving…' : 'Save VLAN' }}
               </CindorButton>
               <CindorButton v-if="editingVlanId" :disabled="saving" @click="resetVlan">Cancel</CindorButton>
             </div>
@@ -253,29 +262,31 @@ async function createSubnet() {
               <CindorFormField label="Name"
                 ><CindorInput
                   v-model="reservedRangeForm.name"
+                  :disabled="savingRange"
                   name="rangeName"
                   placeholder="Infrastructure"
               /></CindorFormField>
               <CindorFormField label="Slug (optional)"
                 ><CindorInput
                   v-model="reservedRangeForm.slug"
+                  :disabled="savingRange"
                   name="rangeSlug"
                   placeholder="infrastructure"
               /></CindorFormField>
               <CindorFormField label="Start IP" description="First address in the reserved range (included).">
-                <CindorInput v-model="reservedRangeForm.startIp" name="rangeStartIp" placeholder="192.168.10.10" />
+                <CindorInput v-model="reservedRangeForm.startIp" :disabled="savingRange" name="rangeStartIp" placeholder="192.168.10.10" />
               </CindorFormField>
               <CindorFormField label="End IP" description="Last address in the reserved range (included).">
-                <CindorInput v-model="reservedRangeForm.endIp" name="rangeEndIp" placeholder="192.168.10.50" />
+                <CindorInput v-model="reservedRangeForm.endIp" :disabled="savingRange" name="rangeEndIp" placeholder="192.168.10.50" />
               </CindorFormField>
             </div>
             <p class="range-preview" role="status"><VlanColorIndicator :color="rangePreview.color" />{{ rangePreview.label }}</p>
             <CindorFormField label="Description">
-              <CindorTextarea v-model="reservedRangeForm.description" />
+              <CindorTextarea v-model="reservedRangeForm.description" :disabled="savingRange" />
             </CindorFormField>
             <div class="actions">
               <CindorButton :disabled="saving" @click="createSubnet">
-                Save reserved range
+                {{ savingRange ? 'Saving…' : 'Save reserved range' }}
               </CindorButton>
               <CindorButton v-if="editingRangeId" :disabled="saving" @click="resetRange">Cancel</CindorButton>
             </div>
